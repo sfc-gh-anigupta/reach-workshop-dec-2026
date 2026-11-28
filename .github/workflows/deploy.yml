@@ -1,0 +1,76 @@
+# CI/CD for the PAYMENTS_ANOMALY project.
+#   Pull request -> deploy to REACH_DS_DEV and run the whole task graph (fails the PR if anything breaks)
+#   Merge to main -> deploy to REACH_DS_PROD
+# Auth: workload identity federation (OIDC), no stored passwords or keys.
+# Docs: https://docs.snowflake.com/en/developer-guide/cicd/github-action
+#
+# Repo setup:
+#   Settings > Environments: create "dev" and "prod" (add required reviewers on prod if you want an approval gate)
+#   Settings > Secrets and variables > Actions > Variables: SNOWFLAKE_ACCOUNT = <org>-<account> (not a secret)
+name: payments-anomaly-cicd
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["pipeline/**", ".github/workflows/**"]
+  push:
+    branches: [main]
+    paths: ["pipeline/**", ".github/workflows/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # required for OIDC
+
+env:
+  SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ACCOUNT }}
+  WAREHOUSE: REACH_WORKSHOP_WH
+
+jobs:
+  validate-in-dev:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: dev            # must match the OIDC subject of GH_REACH_WORKSHOP_DEV
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Snowflake CLI (OIDC)
+        uses: snowflakedb/snowflake-actions@v3
+        with:
+          use-oidc: true
+
+      - name: Test connection
+        run: snow connection test -x --role REACH_DS_DEVELOPER
+
+      - name: Deploy pipeline to DEV
+        run: |
+          snow sql -x --role REACH_DS_DEVELOPER --warehouse "$WAREHOUSE" \
+            -f pipeline/deploy.sql -D "db=REACH_DS_DEV" -D "wh=$WAREHOUSE"
+
+      - name: Run the task graph end to end
+        run: |
+          snow sql -x --role REACH_DS_DEVELOPER --warehouse "$WAREHOUSE" \
+            -q "EXECUTE TASK REACH_DS_DEV.PAYMENTS_ANOMALY.T_BUILD_FEATURES AWAIT"
+
+      - name: Check outputs are populated
+        run: |
+          snow sql -x --role REACH_DS_DEVELOPER --warehouse "$WAREHOUSE" -q "
+            SELECT IFF(COUNT(*) > 0, 'ok', TO_VARCHAR(1/0)) AS check_scores
+            FROM REACH_DS_DEV.PAYMENTS_ANOMALY.PAYMENT_ANOMALY_SCORES"
+
+  deploy-prod:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: prod           # must match the OIDC subject of GH_REACH_WORKSHOP_PROD
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Snowflake CLI (OIDC)
+        uses: snowflakedb/snowflake-actions@v3
+        with:
+          use-oidc: true
+
+      - name: Deploy pipeline to PROD
+        run: |
+          snow sql -x --role REACH_DS_DEPLOYER --warehouse "$WAREHOUSE" \
+            -f pipeline/deploy.sql -D "db=REACH_DS_PROD" -D "wh=$WAREHOUSE"
