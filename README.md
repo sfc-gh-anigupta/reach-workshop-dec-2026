@@ -1,21 +1,23 @@
 # Reach × Snowflake: from data to a deployed pipeline
 
-Hands-on lab, **Tue Dec 1, 2026, 9:00–11:30 MT** at Reach.
+Hands-on lab, **Tue Dec 1, 2026, 9:00–12:00 MT** at Reach.
 Everyone leaves with a working, scheduled, Git-versioned ML pipeline in their account, plus a CI/CD workflow that promotes it from DEV to PROD.
 
-**Use case:** score cross-border payments for anomalies (unusual amounts, card-country mismatch, velocity bursts, decline storms).
+**Use case:** score cross-border payments for anomalies (unusual amounts, card-country mismatch, velocity bursts, decline storms). All data is synthetic.
 
-## Agenda
+**Visual guide:** `guide.html`, also served by the Streamlit app in this repo (`streamlit run streamlit_app.py`).
+
+## Agenda (draft)
 
 | Time | Block | You build |
 |---|---|---|
 | 9:00 | Setup check | Role, warehouse and Git workspace working |
-| 9:15 | **1. Explore** | Notebook in Workspaces: profile payments, FX, risk signals |
-| 9:45 | **2. Experiment** | Features in SQL plus an Isolation Forest in Python; tune precision vs recall |
-| 10:20 | Break | |
-| 10:30 | **3. Productionize** | Notebook code becomes stored procedures, chained in a task graph and scheduled |
-| 11:00 | **4. Version & deploy** | Branch, commit and push from Workspaces; PR validates in DEV; merge deploys to PROD |
-| 11:25 | Wrap-up | What maps to your Dataiku projects; next: admin, security and cost sessions |
+| 9:15 | **1–2. Explore & experiment** | Notebook in Workspaces: profile payments, build features in SQL, Isolation Forest in Python |
+| 10:15 | Break | |
+| 10:25 | **3. Productionize** | Notebook code becomes stored procedures, chained in a task graph and scheduled |
+| 10:55 | **4. Version & deploy** | Branch, commit and push from Workspaces; PR validates in DEV; merge deploys to PROD |
+| 11:30 | **5. AI on the pipeline** | Cortex Search and a Cortex Agent over the anomaly scores |
+| 11:50 | Wrap-up | Next steps |
 
 ## Dataiku → Snowflake mapping
 
@@ -32,10 +34,11 @@ Everyone leaves with a working, scheduled, Git-versioned ML pipeline in their ac
 ```
 setup/00_account_setup.sql        warehouse, databases, managed-access schemas, roles   (admin, once)
 setup/01_generate_data.sql        ~1M synthetic payments with injected anomalies         (admin, once)
-setup/02_cicd_service_users.sql   OIDC service users for GitHub Actions                  (admin, once)
+setup/02_cicd_service_users.sql   OIDC service users + network policy for GitHub Actions (admin, once)
 notebooks/01_explore_and_experiment.ipynb   Parts 1-2
 pipeline/deploy.sql               Part 3: procedures + task graph, same file for DEV and PROD
 .github/workflows/deploy.yml      Part 4: PR -> validate in DEV, merge -> deploy PROD
+streamlit_app.py, guide.html      visual guide (Streamlit app)
 ```
 
 Environment layout (same layout in each environment, so promotion only changes the target database):
@@ -50,15 +53,22 @@ REACH_DS_PROD.PAYMENTS_ANOMALY             only the CI/CD deployer writes here
 
 ## Part 0: Setup (before the session)
 
+**Admin prerequisites in your Snowflake account**
+- `ACCOUNTADMIN` (or equivalent) to create roles, service users, network policies and API integrations, and to grant `EXECUTE TASK`.
+- Anaconda terms accepted by an `ORGADMIN`, so Python procedures can use `scikit-learn` ([Python packages](https://docs.snowflake.com/en/developer-guide/udf/python/udf-python-packages#getting-started)).
+
+**Steps**
 1. An admin runs `setup/00_account_setup.sql`, then `setup/01_generate_data.sql`.
    Grant each attendee `REACH_DS_DEVELOPER`.
-2. Each attendee forks this repo into their GitHub account (or one shared Reach repo).
-3. In Snowsight: **Projects » Workspaces » From Git repository**, paste the repo URL, and pick the API integration and auth.
-   ([Workspaces + Git](https://docs.snowflake.com/en/user-guide/ui-snowsight/workspaces-git))
+2. Copy this repo into your own GitHub organization: **Use this template** or fork it. CI/CD must run from *your* repo, because Snowflake trusts one repo per service user.
+3. In Snowsight: **Projects » Workspaces » From Git repository**, paste your repo URL, and pick the API integration and auth.
+   ([Workspaces + Git](https://docs.snowflake.com/en/user-guide/ui-snowsight/workspaces-git), [Git API integration](https://docs.snowflake.com/en/developer-guide/git/git-setting-up-public))
 4. For CI/CD, the repo owner:
    - Creates GitHub environments `dev` and `prod` (Settings » Environments). Optionally add a required reviewer on `prod`.
-   - Adds the secret `SNOWFLAKE_ACCOUNT` = `<org>-<account>`.
-   - Gets the repo IDs with `gh api repos/<org>/<repo> --jq '.owner.id, .id'`, fills them into `setup/02_cicd_service_users.sql`, and has an admin run it.
+   - Adds the repository **variable** `SNOWFLAKE_ACCOUNT` = `<org>-<account>` (Settings » Secrets and variables » Actions » Variables). It's an identifier, not a secret.
+   - Gets the OIDC subject prefix with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`, puts it into `setup/02_cicd_service_users.sql`, and has an admin run it.
+   - If the account has a network policy, keep the `GH_ACTIONS_POLICY` block in that script so GitHub-hosted runners can connect ([Network policies](https://docs.snowflake.com/en/user-guide/network-policies)).
+5. If your GitHub organization restricts Actions, allow `snowflakedb/snowflake-actions`.
 
 ## Part 1: Explore (notebook)
 
@@ -116,13 +126,18 @@ snow sql -f pipeline/deploy.sql -D "db=REACH_DS_DEV" -D "wh=REACH_WORKSHOP_WH"
 4. GitHub Actions (`validate-in-dev`) deploys to DEV, runs the whole graph and checks the outputs. A broken change fails the PR.
 5. Merge. `deploy-prod` deploys the same file to `REACH_DS_PROD` as `REACH_DS_DEPLOYER`. That's the only path into PROD.
 
-Auth is OIDC (workload identity federation): no passwords or keys are stored in GitHub.
+Auth is OIDC (workload identity federation): no passwords or keys are stored in GitHub. Pull requests from forks don't receive the OIDC token, so they can't deploy into your account.
 ([Workload identity federation](https://docs.snowflake.com/en/user-guide/workload-identity-federation))
+
+## Part 5: AI on the pipeline
+
+Instructions will be added before the session: Cortex Search over analyst notes and a Cortex Agent that answers questions about flagged payments.
+([Cortex Search](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-search/cortex-search-overview), [Cortex Agents](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents))
 
 ## Where to go next
 
 - **Declarative deployments:** [DCM Projects](https://docs.snowflake.com/en/developer-guide/builders/devops-with-snowflake) define schemas, tasks and grants as code, with a plan/deploy step across environments.
-- **dbt alongside this:** [dbt Projects on Snowflake CI/CD](https://docs.snowflake.com/en/user-guide/data-engineering/dbt-projects-on-snowflake-ci-cd), the same GitHub Actions pattern for Parker's team.
+- **dbt alongside this:** [dbt Projects on Snowflake CI/CD](https://docs.snowflake.com/en/user-guide/data-engineering/dbt-projects-on-snowflake-ci-cd), the same GitHub Actions pattern for dbt teams.
 - **Failure alerts:** [task error notifications](https://docs.snowflake.com/en/user-guide/tasks-errors).
 
 ## Cleanup
