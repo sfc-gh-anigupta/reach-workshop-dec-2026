@@ -168,6 +168,28 @@
   .snow-toggle button[aria-pressed="true"] { background: var(--ice); color: #fff; }
   .snow-toggle button:focus-visible { outline: 2px solid var(--ice); outline-offset: 1px; }
   @media print { .snow-toggle, #snow { display: none; } }
+
+  /* ---------- subtle / professional overrides ---------- */
+  body { letter-spacing: 0; }
+  .hero { background: linear-gradient(180deg, #0b2236 0%, #10324d 100%); }
+  .hero h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 650; }
+  .hero h1 span { background: none; color: #fff; }
+  .hero p { color: #b9cfdc; }
+  .badge { background: transparent; border-color: rgba(255,255,255,.22); font-weight: 500; }
+  .mountains { opacity: .35; }
+  .kpi, .card, .step .body, .chart-card, .trail, .check, .table-wrap, .flow .hop { border-radius: 10px; box-shadow: none; }
+  .kpi b { font-size: 21px; font-weight: 650; }
+  .step .node { box-shadow: none; border-width: 2px; }
+  .journey::before { width: 2px; left: 41px; background: var(--line); }
+  .step .num { background: var(--muted); }
+  h2 { font-size: clamp(21px, 3vw, 26px); font-weight: 650; }
+  h2 svg { width: 26px; height: 26px; opacity: .85; }
+  .tag { font-weight: 600; letter-spacing: .03em; }
+  .receipt.bad { border-width: 1px; }
+  .stamp { transform: none; font-weight: 700; }
+  #snow i { opacity: .35 !important; }
+  .snow-toggle { box-shadow: none; }
+  @media (max-width: 560px) { .journey::before { left: 29px; } }
 </style>
 </head>
 <body>
@@ -203,7 +225,6 @@
 
 <!-- ======================================================== HERO -->
 <header class="hero">
-  <svg class="flake-big spin" style="color:#fff" aria-hidden="true"><use href="#flake"/></svg>
   <div class="wrap">
     <span class="badge"><svg width="14" height="14" style="color:#fff"><use href="#flake"/></svg> Tue Dec 1, 2026 · 9:00–12:00 MT · Reach</span>
     <h1><span>Data to production</span><br/>Payments anomaly pipeline</h1>
@@ -689,10 +710,6 @@
 
 </main>
 
-<footer>
-  <svg class="spin" style="color:var(--ice)" viewBox="0 0 100 100"><use href="#flake"/></svg>
-  Reach × Snowflake · Animesh Gupta · Dec 1, 2026
-</footer>
 
 <script>
   // Falling snow with Off / Light / Heavy toggle (choice saved locally; hidden under prefers-reduced-motion via CSS)
