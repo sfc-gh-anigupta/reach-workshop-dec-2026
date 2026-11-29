@@ -28,7 +28,7 @@
   section { padding: 56px 0 8px; position: relative; z-index: 1; }
 
   /* ---------- falling snow ---------- */
-  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
   #snow i { position: absolute; top: -12px; border-radius: 50%; background: light-dark(#b9e3f7, #ffffff); opacity: .8; animation: fall linear infinite; }
   @keyframes fall { to { transform: translate3d(var(--drift), 105vh, 0); } }
   @media (prefers-reduced-motion: reduce) { #snow { display: none; } .spin { animation: none !important; } }
@@ -188,7 +188,7 @@
   .tag { font-weight: 600; letter-spacing: .03em; }
   .receipt.bad { border-width: 1px; }
   .stamp { transform: none; font-weight: 700; }
-  #snow i { opacity: .35 !important; }
+  #snow i { background: light-dark(#5fb4dc, #ffffff); opacity: .75 !important; box-shadow: 0 0 3px light-dark(rgba(17,86,127,.25), rgba(255,255,255,.5)); }
   .snow-toggle { box-shadow: none; }
   @media (max-width: 560px) { .journey::before { left: 29px; } }
 
