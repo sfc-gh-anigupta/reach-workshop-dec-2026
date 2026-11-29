@@ -2,7 +2,7 @@
 -- 01_generate_data.sql  (run once, as SYSADMIN)
 -- Synthetic cross-border payments for a merchant-of-record business.
 -- ~1M payments over 90 days, 2,000 merchants, 150k shoppers, 12 currencies.
--- About 0.5% of payments are injected anomalies (IS_INJECTED_ANOMALY = TRUE)
+-- About 0.9% of payments are injected anomalies (IS_INJECTED_ANOMALY = TRUE)
 -- so attendees can check how well the model finds them. The flag is ground
 -- truth for the lab only; the model never sees it.
 -- =============================================================================

@@ -35,6 +35,8 @@ Everyone leaves with a working, scheduled, Git-versioned ML pipeline in their ac
 setup/00_account_setup.sql        warehouse, databases, managed-access schemas, roles   (admin, once)
 setup/01_generate_data.sql        ~1M synthetic payments with injected anomalies         (admin, once)
 setup/02_cicd_service_users.sql   OIDC service users + network policy for GitHub Actions (admin, once)
+setup/03_git_integration.sql      Git API integration for Snowsight workspaces          (admin, once)
+setup/ADMIN_RUNBOOK.md            admin checklist: who runs what, in order
 notebooks/01_explore_and_experiment.ipynb   Parts 1-2
 pipeline/deploy.sql               Part 3: procedures + task graph, same file for DEV and PROD
 .github/workflows/deploy.yml      Part 4: PR -> validate in DEV, merge -> deploy PROD
@@ -52,6 +54,8 @@ REACH_DS_PROD.PAYMENTS_ANOMALY             only the CI/CD deployer writes here
 ---
 
 ## Part 0: Setup (before the session)
+
+**Admins: follow [`setup/ADMIN_RUNBOOK.md`](setup/ADMIN_RUNBOOK.md)**, a step-by-step checklist with who runs what and in which order. The summary below is for reference.
 
 **Admin prerequisites in your Snowflake account**
 - `ACCOUNTADMIN` (or equivalent) to create roles, service users, network policies and API integrations, and to grant `EXECUTE TASK`.
