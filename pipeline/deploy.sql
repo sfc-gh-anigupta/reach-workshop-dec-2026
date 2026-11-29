@@ -65,7 +65,8 @@ FEATURES = ["LOG_AMOUNT_VS_MERCHANT", "CARD_COUNTRY_MISMATCH",
             "SHOPPER_TXN_30MIN", "SHOPPER_DECLINES_DAY"]
 
 def run(session, contamination: float) -> str:
-    df = session.table("PAYMENT_FEATURES").to_pandas()
+    # Sort so the seeded sample picks the same rows in every environment
+    df = session.table("PAYMENT_FEATURES").to_pandas().sort_values("PAYMENT_ID").reset_index(drop=True)
     X = df[FEATURES].fillna(0)
 
     # Unsupervised: fit on a sample, score everything

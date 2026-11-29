@@ -1,6 +1,6 @@
 # CI/CD for the PAYMENTS_ANOMALY project.
 #   Pull request -> deploy to REACH_DS_DEV and run the whole task graph (fails the PR if anything breaks)
-#   Merge to main -> deploy to REACH_DS_PROD
+#   Merge to main -> deploy to REACH_DS_PROD, and redeploy main to REACH_DS_DEV (keeps both in sync)
 # Auth: workload identity federation (OIDC), no stored passwords or keys.
 # Docs: https://docs.snowflake.com/en/developer-guide/cicd/github-action
 #
@@ -74,3 +74,21 @@ jobs:
         run: |
           snow sql -x --role REACH_DS_DEPLOYER --warehouse "$WAREHOUSE" \
             -f pipeline/deploy.sql -D "db=REACH_DS_PROD" -D "wh=$WAREHOUSE"
+
+  sync-dev:
+    # After a merge, put main back into DEV so both scheduled graphs run the same code
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: dev            # must match the OIDC subject of GH_REACH_WORKSHOP_DEV
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Snowflake CLI (OIDC)
+        uses: snowflakedb/snowflake-actions@v3
+        with:
+          use-oidc: true
+
+      - name: Deploy main to DEV
+        run: |
+          snow sql -x --role REACH_DS_DEVELOPER --warehouse "$WAREHOUSE" \
+            -f pipeline/deploy.sql -D "db=REACH_DS_DEV" -D "wh=$WAREHOUSE"
