@@ -16,7 +16,6 @@ SECTIONS = [
     ("lift", "Task graph", ":material/schedule:"),
     ("samples", "Data samples", ":material/table_view:"),
     ("model", "Model results", ":material/insights:"),
-    ("files", "Files", ":material/folder:"),
     ("cicd", "CI/CD", ":material/merge:"),
     ("docs", "Documentation", ":material/menu_book:"),
 ]
