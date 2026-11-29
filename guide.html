@@ -657,42 +657,6 @@
     <div class="card"><h3 style="margin-top:0">One file, two targets</h3><p><code>snow sql -f pipeline/deploy.sql -D db=REACH_DS_DEV</code> or <code>db=REACH_DS_PROD</code></p></div>
   </div>
 
-  <h3 style="margin-top:30px">Login without secrets (OIDC)</h3>
-  <div class="card" style="overflow-x:auto">
-    <svg viewBox="0 0 960 250" style="min-width:560px;width:100%" role="img" aria-label="OIDC: GitHub runner gets a signed token, Snowflake matches issuer and subject to a service user, applies network policy, assumes role">
-      <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#29b5e8"/></marker></defs>
-      <g font-family="-apple-system, system-ui, sans-serif" font-size="12.5">
-        <g transform="translate(20 40)"><rect width="190" height="150" rx="18" fill="#0f172a"/><text x="95" y="30" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">GitHub runner</text>
-          <text x="95" y="58" text-anchor="middle" fill="#cbd5e1">job: deploy-prod</text><text x="95" y="78" text-anchor="middle" fill="#cbd5e1">environment: prod</text>
-          <rect x="25" y="96" width="140" height="36" rx="8" fill="#29b5e8"/><text x="95" y="119" text-anchor="middle" fill="#fff" font-weight="700">id-token: write</text></g>
-        <g transform="translate(270 40)"><rect width="200" height="150" rx="18" fill="#e0f2fe" stroke="#29b5e8" stroke-width="2"/><text x="100" y="30" text-anchor="middle" fill="#0c4a6e" font-weight="800" font-size="14">Signed token</text>
-          <g font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#0f2a3d"><text x="14" y="58">iss: token.actions.</text><text x="14" y="72">     githubusercontent.com</text><text x="14" y="94">sub: repo:&lt;org&gt;/</text><text x="14" y="108">     &lt;repo&gt;:</text><text x="14" y="122">     environment:prod</text></g>
-          <text x="100" y="142" text-anchor="middle" fill="#11567f" font-weight="700">valid minutes, not months</text></g>
-        <g transform="translate(530 40)"><rect width="200" height="150" rx="18" fill="#fee2e2" stroke="#ef4444" stroke-width="2"/><text x="100" y="30" text-anchor="middle" fill="#7f1d1d" font-weight="800" font-size="14">Snowflake checks</text>
-          <text x="20" y="62" fill="#7f1d1d">✓ issuer + subject match</text><text x="34" y="80" fill="#991b1b" font-size="10.5">GH_REACH_WORKSHOP_PROD</text>
-          <text x="20" y="108" fill="#7f1d1d">✓ source IP allowed</text><text x="34" y="126" fill="#991b1b" font-size="11.5">GH_ACTIONS_POLICY</text></g>
-        <g transform="translate(790 55)"><circle cx="75" cy="60" r="60" fill="#dcfce7" stroke="#22c55e" stroke-width="3"/><text x="75" y="54" text-anchor="middle" fill="#14532d" font-weight="800" font-size="13">REACH_DS_</text><text x="75" y="70" text-anchor="middle" fill="#14532d" font-weight="800" font-size="13">DEPLOYER</text><text x="75" y="90" text-anchor="middle" fill="#166534" font-size="11">writes PROD</text></g>
-        <g stroke="#29b5e8" stroke-width="3" marker-end="url(#ar3)"><line x1="212" y1="115" x2="266" y2="115"/><line x1="472" y1="115" x2="526" y2="115"/><line x1="732" y1="115" x2="786" y2="115"/></g>
-        <text x="480" y="225" text-anchor="middle" fill="#64748b">A PR job carries <tspan font-weight="700">environment:dev</tspan> → matches only GH_REACH_WORKSHOP_DEV → cannot reach PROD</text>
-      </g>
-    </svg>
-  </div>
-
-  <h3 style="margin-top:30px">Run history · Nov 24</h3>
-  <div class="card" style="overflow-x:auto">
-    <svg viewBox="0 0 960 200" style="min-width:560px;width:100%" role="img" aria-label="Six workflow runs on Nov 24: first push deploy-prod passed; PR 1 failed then passed; merge 1 deployed; PR 2 passed; merge 2 deployed">
-      <g font-family="-apple-system, system-ui, sans-serif" font-size="12" text-anchor="middle">
-        <line x1="60" y1="90" x2="900" y2="90" stroke="#94a3b8" stroke-width="3"/>
-        <g transform="translate(90 90)"><circle r="22" fill="#ef4444"/><path d="M-9 0l6 6 12-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><text y="-34" font-weight="800" fill="currentColor">push main</text><text y="44" fill="#64748b">deploy-prod</text><text y="60" fill="#64748b">20 s · first PROD</text></g>
-        <g transform="translate(250 90)"><circle r="22" fill="#f59e0b"/><path d="M-7 -7l14 14M7 -7l-14 14" stroke="#fff" stroke-width="4" stroke-linecap="round"/><text y="-34" font-weight="800" fill="currentColor">PR #1</text><text y="44" fill="#64748b">output check failed</text><text y="60" fill="#64748b">IFF type bug</text></g>
-        <g transform="translate(410 90)"><circle r="22" fill="#22c55e"/><path d="M-9 0l6 6 12-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><text y="-34" font-weight="800" fill="currentColor">PR #1 fix</text><text y="44" fill="#64748b">validate-in-dev</text><text y="60" fill="#64748b">1 m 19 s</text></g>
-        <g transform="translate(570 90)"><circle r="22" fill="#ef4444"/><path d="M-9 0l6 6 12-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><text y="-34" font-weight="800" fill="currentColor">merge #1</text><text y="44" fill="#64748b">deploy-prod</text><text y="60" fill="#64748b">27 s</text></g>
-        <g transform="translate(730 90)"><circle r="22" fill="#22c55e"/><path d="M-9 0l6 6 12-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><text y="-34" font-weight="800" fill="currentColor">PR #2</text><text y="44" fill="#64748b">from Snowsight</text><text y="60" fill="#64748b">+ MAX_ANOMALY_SCORE</text></g>
-        <g transform="translate(880 90)"><circle r="22" fill="#ef4444"/><path d="M-9 0l6 6 12-12" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><text y="-34" font-weight="800" fill="currentColor">merge #2</text><text y="44" fill="#64748b">deploy-prod</text><text y="60" fill="#64748b">PROD updated</text></g>
-      </g>
-    </svg>
-    <div class="legend" style="margin:4px 8px 6px"><span><svg width="14" height="14"><circle cx="7" cy="7" r="7" fill="#22c55e"/></svg>DEV validation</span><span><svg width="14" height="14"><circle cx="7" cy="7" r="7" fill="#ef4444"/></svg>PROD deploy</span><span><svg width="14" height="14"><circle cx="7" cy="7" r="7" fill="#f59e0b"/></svg>Blocked by CI</span></div>
-  </div>
 </section>
 
 <!-- ======================================================== DOCS -->
