@@ -1,34 +1,3 @@
-# Reach × Snowflake: from data to a deployed pipeline
-
-Hands-on lab, **Tue Dec 1, 2026, 9:00–12:00 MT** at Reach.
-Everyone leaves with a working, scheduled, Git-versioned ML pipeline in their account, plus a CI/CD workflow that promotes it from DEV to PROD.
-
-**Use case:** score cross-border payments for anomalies (unusual amounts, card-country mismatch, velocity bursts, decline storms). All data is synthetic.
-
-**Visual guide:** `guide.html`, also served by the Streamlit app in this repo (`streamlit run streamlit_app.py`).
-
-## Agenda (draft)
-
-| Time | Block | You build |
-|---|---|---|
-| 9:00 | Setup check | Role, warehouse and Git workspace working |
-| 9:15 | **1–2. Explore & experiment** | Notebook in Workspaces: profile payments, build features in SQL, Isolation Forest in Python |
-| 10:15 | Break | |
-| 10:25 | **3. Productionize** | Notebook code becomes stored procedures, chained in a task graph and scheduled |
-| 10:55 | **4. Version & deploy** | Branch, commit and push from Workspaces; PR validates in DEV; merge deploys to PROD |
-| 11:30 | **5. AI on the pipeline** | Cortex Search and a Cortex Agent over the anomaly scores |
-| 11:50 | Wrap-up | Next steps |
-
-## Dataiku → Snowflake mapping
-
-| Dataiku | Snowflake | Docs |
-|---|---|---|
-| Project | Schema per project in `DS_DEV` / `DS_PROD` | [Access control best practices](https://docs.snowflake.com/en/user-guide/security-access-control-considerations) |
-| Notebook | Notebook in Workspaces | [Workspaces](https://docs.snowflake.com/en/user-guide/ui-snowsight/workspaces) |
-| Python recipe | Python stored procedure | [Python stored procedures](https://docs.snowflake.com/en/developer-guide/stored-procedure/python/procedure-python-overview) |
-| Flow + scenario | Task graph with a schedule | [Task graphs](https://docs.snowflake.com/en/user-guide/tasks-graphs) |
-| Bundles / deployer | Git + GitHub Actions | [CI/CD](https://docs.snowflake.com/en/developer-guide/cicd), [GitHub Actions](https://docs.snowflake.com/en/developer-guide/cicd/github-action) |
-
 ## Repo layout
 
 ```
