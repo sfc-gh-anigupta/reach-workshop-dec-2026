@@ -56,8 +56,8 @@ HERO = """
   <div class="ai-hint">Aurora over the Rockies</div>
   <div class="ai-content">
     <span class="ai-chip">Part 2 · Built with prompts only</span>
-    <h1>Ask your pipeline anything</h1>
-    <p>Turn this morning's anomaly scores into an assistant your risk team can question in plain English.</p>
+    <h1>Ask your payments anything</h1>
+    <p>From an empty schema to an AI assistant your risk team can question in plain English. Data included.</p>
   </div>
   <div class="ai-range back"></div>
   <div class="ai-range front"></div>
@@ -66,49 +66,53 @@ HERO = """
 
 ARCHITECTURE = """
 flowchart LR
-    P[("Part 1 pipeline<br/>anomaly scores")] --> V["FLAGGED_PAYMENTS<br/>view"]
-    V --> SV["Semantic view"] --> A["Cortex Analyst<br/>numbers"]
-    V --> N["Case notes +<br/>playbook"] --> S["Cortex Search<br/>context"]
+    D[("Synthetic data<br/>merchants + payments")] --> SV["Semantic view"] --> A["Cortex Analyst<br/>numbers"]
+    D --> N["Case notes +<br/>playbook"] --> S["Cortex Search<br/>context"]
     A --> G{{"Cortex Agent"}}
     S --> G
     G --> Q(["Risk team asks<br/>in plain English"])
     classDef data fill:#E8F6FD,stroke:#29B5E8,color:#0F2A3D
     classDef tool fill:#11567F,stroke:#11567F,color:#FFFFFF
     classDef agent fill:#F5A623,stroke:#F5A623,color:#0F2A3D
-    class P,V,SV,N data
+    class D,SV,N data
     class A,S tool
     class G,Q agent
 """
 
+# Part 2 needs nothing from Part 1: its own role, warehouse and database.
 ADMIN_PROMPT = """\
-Using role ACCOUNTADMIN, set up the AI part of the Reach workshop:
-1. Create a database REACH_AI owned by SYSADMIN.
-2. Give role REACH_DS_DEVELOPER USAGE and CREATE SCHEMA on REACH_AI.
-3. Grant role REACH_DS_DEVELOPER to these workshop users and make it their default role:
+Using role ACCOUNTADMIN, set up a hands-on AI workshop:
+1. Create a role REACH_AI_BUILDER and grant it to SYSADMIN.
+2. Grant REACH_AI_BUILDER to these workshop users and make it their default role:
    <USER_1>, <USER_2>, <USER_3>
-4. Make sure REACH_DS_DEVELOPER can use Cortex AI functions: grant it the
-   database role SNOWFLAKE.CORTEX_USER if PUBLIC does not already have it.
-5. If this account's region does not host the Claude and Llama models,
+3. Create an X-Small warehouse REACH_AI_WH (auto-suspend 60 seconds) and give REACH_AI_BUILDER USAGE on it.
+4. Create a database REACH_AI owned by SYSADMIN and give REACH_AI_BUILDER USAGE and CREATE SCHEMA on it.
+5. Make sure REACH_AI_BUILDER can use Cortex AI functions: grant it the database role
+   SNOWFLAKE.CORTEX_USER if PUBLIC does not already have it.
+6. If this account's region does not host the Claude and Llama models,
    enable cross-region inference (CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION').
-6. Show me who holds REACH_DS_DEVELOPER and its grants at the end so I can check them."""
+7. Show me who holds REACH_AI_BUILDER and its grants at the end so I can check them."""
 
 # (title, icon, badge color, minutes, creates, prompt)
 STEPS = [
     ("Your own schema", ":material/person_pin:", "gray", 2, "REACH_AI.<your user>", """\
-Use role REACH_DS_DEVELOPER and warehouse REACH_WORKSHOP_WH.
+Use role REACH_AI_BUILDER and warehouse REACH_AI_WH.
 Create a schema in REACH_AI named after my Snowflake user name and make it my current schema.
 Every object I ask for from now on goes in this schema."""),
-    ("Structured data", ":material/table_chart:", "blue", 3, "FLAGGED_PAYMENTS", """\
-Look at REACH_DS_PROD.PAYMENTS_ANOMALY.PAYMENT_ANOMALY_SCORES, REACH_DS_PROD.PAYMENTS_ANOMALY.MERCHANT_DAILY_RISK
-and REACH_RAW.PAYMENTS.MERCHANTS.
-Create a view FLAGGED_PAYMENTS in my schema with one row per scored payment: payment id, payment date,
-merchant id and merchant name, merchant vertical and home country, shopper country, currency,
-amount in USD, anomaly score, and whether it was flagged.
-Show me 5 rows and the total number of flagged payments."""),
+    ("Synthetic payments", ":material/table_chart:", "blue", 4, "MERCHANTS · PAYMENTS", """\
+Create two tables in my schema with synthetic data for a cross-border payments company, using SQL generators (no external files):
+1. MERCHANTS: 200 merchants. MERCHANT_ID (M-0001 style), MERCHANT_NAME (realistic online store names),
+   VERTICAL (fashion, electronics, gaming, travel, beauty, home), HOME_COUNTRY (CA, US, GB, DE, AU, JP), ONBOARDED_ON.
+2. PAYMENTS: about 50,000 payments over the last 30 days. PAYMENT_ID, MERCHANT_ID, CREATED_AT, SHOPPER_COUNTRY,
+   CURRENCY, AMOUNT_USD, STATUS (approved, declined, refunded), RISK_SCORE (0 to 1), IS_FLAGGED (true when RISK_SCORE > 0.9).
+   Make about 2% of payments suspicious with a high RISK_SCORE: bursts of tiny payments from one shopper (card testing),
+   amount spikes, shopper country far from the merchant's home country, and bursts of declines.
+   Concentrate these on about 10 merchants so some merchants clearly stand out.
+Show me row counts, 5 sample payments and the flag rate."""),
     ("Unstructured data", ":material/description:", "violet", 5, "FRAUD_CASE_NOTES · FRAUD_PLAYBOOK", """\
 Create two tables in my schema with synthetic but realistic text.
-1. FRAUD_CASE_NOTES: about 200 investigation notes written by risk analysts for the highest-scored
-   flagged payments in FLAGGED_PAYMENTS. Columns: NOTE_ID, PAYMENT_ID, MERCHANT_ID, CREATED_AT,
+1. FRAUD_CASE_NOTES: about 100 investigation notes written by risk analysts for the highest-scored
+   flagged payments in PAYMENTS. Columns: NOTE_ID, PAYMENT_ID, MERCHANT_ID, CREATED_AT,
    ANALYST, OUTCOME (confirmed fraud, false positive, needs more info), NOTE_TEXT (3-5 sentences).
    Mention patterns like card testing, amount spikes, unusual shopper country and decline bursts.
    Use AI_COMPLETE to write the note text from each payment's details.
@@ -119,14 +123,13 @@ Show me 3 notes and the playbook titles."""),
 Create a Cortex Search service FRAUD_NOTES_SEARCH in my schema that searches the note text in
 FRAUD_CASE_NOTES and the section text in FRAUD_PLAYBOOK together (union them into one source).
 Return the merchant id, payment id, outcome and title as attributes so results can be filtered.
-Use warehouse REACH_WORKSHOP_WH and a target lag of 1 day.
+Use warehouse REACH_AI_WH and a target lag of 1 day.
 When it is ready, search for "shopper testing many small cards" and show me the top 3 results."""),
     ("Cortex Analyst", ":material/query_stats:", "orange", 6, "PAYMENTS_RISK_SV", """\
-Create a semantic view PAYMENTS_RISK_SV in my schema on FLAGGED_PAYMENTS and
-REACH_DS_PROD.PAYMENTS_ANOMALY.MERCHANT_DAILY_RISK.
-Dimensions: merchant, vertical, home country, shopper country, currency, payment date.
+Create a semantic view PAYMENTS_RISK_SV in my schema on PAYMENTS and MERCHANTS, joined on MERCHANT_ID.
+Dimensions: merchant, vertical, home country, shopper country, currency, status, payment date.
 Metrics: number of payments, number of flagged payments, flag rate, flagged amount in USD,
-average and maximum anomaly score.
+decline rate, average and maximum risk score.
 Add synonyms (for example "suspicious" for flagged, "seller" for merchant) and 3 verified queries.
 Then ask Cortex Analyst: "Which 5 merchants had the highest flagged amount in the last 7 days?"
 and show me the SQL it generated and the answer."""),
@@ -137,7 +140,7 @@ Create a Cortex Agent PAYMENTS_RISK_AGENT in my schema with two tools:
 Instructions: you help Reach's risk team review flagged payments. Use the Analyst tool for any
 question about counts, amounts or scores, and the Search tool for why something was flagged or what
 to do about it. Cite the note or playbook section you used. Keep answers short.
-Use warehouse REACH_WORKSHOP_WH, then test it with one numbers question and one "why" question."""),
+Use warehouse REACH_AI_WH, then test it with one numbers question and one "why" question."""),
     ("Ask the agent", ":material/forum:", "primary", 5, "Answers with sources", """\
 Ask PAYMENTS_RISK_AGENT these questions one at a time and show each answer with the tools it used:
 1. Which merchant had the most flagged payments this week, and what do the analyst notes say about it?
@@ -145,7 +148,8 @@ Ask PAYMENTS_RISK_AGENT these questions one at a time and show each answer with 
 3. A merchant shows a burst of declined payments from a new country. What does our playbook say to do?"""),
 ]
 BUILT_OBJECTS = [
-    "FLAGGED_PAYMENTS (view)",
+    "MERCHANTS (table)",
+    "PAYMENTS (table)",
     "FRAUD_CASE_NOTES (table)",
     "FRAUD_PLAYBOOK (table)",
     "FRAUD_NOTES_SEARCH (Cortex Search)",
@@ -153,40 +157,32 @@ BUILT_OBJECTS = [
     "PAYMENTS_RISK_AGENT (Cortex Agent)",
 ]
 
-# Prints a per-user code only when all six objects exist in the current schema.
-# unlock_code() below recomputes the same value to verify it.
-CLAIM_PROMPT = """\
-Make my workshop schema in REACH_AI my current schema, then run this exactly as written and show me the result:
+# (SHOW command, object name) checked by the claim prompt, in BUILT_OBJECTS order
+CHECKS = [
+    ("TABLES", "MERCHANTS"),
+    ("TABLES", "PAYMENTS"),
+    ("TABLES", "FRAUD_CASE_NOTES"),
+    ("TABLES", "FRAUD_PLAYBOOK"),
+    ("CORTEX SEARCH SERVICES", "FRAUD_NOTES_SEARCH"),
+    ("SEMANTIC VIEWS", "PAYMENTS_RISK_SV"),
+    ("AGENTS", "PAYMENTS_RISK_AGENT"),
+]
 
-EXECUTE IMMEDIATE $$
-DECLARE
-  missing STRING DEFAULT '';
-  n INTEGER;
-BEGIN
-  SHOW VIEWS LIKE 'FLAGGED_PAYMENTS';
-  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
-  IF (n = 0) THEN missing := missing || 'FLAGGED_PAYMENTS '; END IF;
-  SHOW TABLES LIKE 'FRAUD_CASE_NOTES';
-  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
-  IF (n = 0) THEN missing := missing || 'FRAUD_CASE_NOTES '; END IF;
-  SHOW TABLES LIKE 'FRAUD_PLAYBOOK';
-  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
-  IF (n = 0) THEN missing := missing || 'FRAUD_PLAYBOOK '; END IF;
-  SHOW CORTEX SEARCH SERVICES LIKE 'FRAUD_NOTES_SEARCH';
-  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
-  IF (n = 0) THEN missing := missing || 'FRAUD_NOTES_SEARCH '; END IF;
-  SHOW SEMANTIC VIEWS LIKE 'PAYMENTS_RISK_SV';
-  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
-  IF (n = 0) THEN missing := missing || 'PAYMENTS_RISK_SV '; END IF;
-  SHOW AGENTS LIKE 'PAYMENTS_RISK_AGENT';
-  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
-  IF (n = 0) THEN missing := missing || 'PAYMENTS_RISK_AGENT '; END IF;
-  IF (missing = '') THEN
-    RETURN 'UNLOCK CODE: ' || UPPER(LEFT(SHA2('reach-aurora-' || CURRENT_USER()), 6)) || ' for ' || CURRENT_USER();
-  END IF;
-  RETURN 'Not yet. Missing: ' || missing;
-END;
-$$"""
+# Prints a per-user code only when every object exists in the current schema.
+# unlock_code() below recomputes the same value to verify it.
+CLAIM_PROMPT = (
+    "Make my workshop schema in REACH_AI my current schema, then run this exactly as written and show me the result:\n\n"
+    "EXECUTE IMMEDIATE $$\nDECLARE\n  missing STRING DEFAULT '';\n  n INTEGER;\nBEGIN\n"
+    + "".join(
+        f"  SHOW {kind} LIKE '{name}';\n"
+        "  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));\n"
+        f"  IF (n = 0) THEN missing := missing || '{name} '; END IF;\n"
+        for kind, name in CHECKS
+    )
+    + "  IF (missing = '') THEN\n"
+    "    RETURN 'UNLOCK CODE: ' || UPPER(LEFT(SHA2('reach-aurora-' || CURRENT_USER()), 6)) || ' for ' || CURRENT_USER();\n"
+    "  END IF;\n  RETURN 'Not yet. Missing: ' || missing;\nEND;\n$$"
+)
 
 
 def ai_overview():
@@ -202,7 +198,7 @@ def ai_overview():
             st.metric(f"{icon} {label}", value, border=True)
 
     st.subheader("What you build", icon=":material/account_tree:")
-    st.mermaid_chart(ARCHITECTURE, alt="Pipeline output feeds a semantic view for Cortex Analyst and case notes for Cortex Search; a Cortex Agent uses both.")
+    st.mermaid_chart(ARCHITECTURE, alt="Synthetic payments feed a semantic view for Cortex Analyst and case notes for Cortex Search; a Cortex Agent uses both.")
 
     a, b, c = st.columns(3)
     for col, icon, name, color, what in [
@@ -231,22 +227,17 @@ def ai_overview():
         st.caption("Illustrative answer. Yours will use your own data.")
 
     st.subheader("Before you start", icon=":material/admin_panel_settings:")
-    st.caption("Reach's admin does this in Reach's account. Attendees start at prompt 1.")
+    st.caption("One prompt for Reach's admin, run once in Cortex Code. Part 2 needs nothing from Part 1.")
     a, b, c = st.columns(3)
-    for col, n, title, what in [
-        (a, "1", "Build the data", "Run setup 00 and 01: roles, databases, ~1M synthetic payments."),
-        (b, "2", "Run the pipeline", "Deploy pipeline/deploy.sql to REACH_DS_PROD and run it once."),
-        (c, "3", "Add attendees", "Paste the prompt below into Cortex Code with your users' names."),
+    for col, title, what in [
+        (a, "Role", "REACH_AI_BUILDER, granted to every attendee"),
+        (b, "Compute", "REACH_AI_WH, X-Small, suspends after 60 s"),
+        (c, "Space", "REACH_AI database: one schema per attendee"),
     ]:
         with col.container(border=True, height="stretch"):
-            st.badge(f"Step {n} · {title}", color="blue")
+            st.badge(title, color="blue")
             st.caption(what)
     st.code(ADMIN_PROMPT, language=None, wrap_lines=True)
-    st.link_button(
-        "Full admin runbook",
-        "https://github.com/sfc-gh-anigupta/reach-workshop-dec-2026/blob/main/setup/ADMIN_RUNBOOK.md",
-        icon=":material/checklist:",
-    )
 
     with st.container(horizontal=True):
         for label, url in [
@@ -267,7 +258,7 @@ def unlock_code(user: str) -> str:
 
 def certificate_svg(user: str) -> str:
     rows = "".join(
-        f'<text x="84" y="{318 + i * 30}" font-size="18" fill="#E6F4FB">&#10003;  {html.escape(obj)}</text>'
+        f'<text x="84" y="{314 + i * 25}" font-size="17" fill="#E6F4FB">&#10003;  {html.escape(obj)}</text>'
         for i, obj in enumerate(BUILT_OBJECTS)
     )
     name = html.escape(user.strip().upper())
@@ -287,7 +278,7 @@ def certificate_svg(user: str) -> str:
   <text x="64" y="150" font-size="54" font-weight="700" fill="#FFFFFF">Agent builder</text>
   <text x="64" y="200" font-size="22" fill="#B9DDF0">awarded to</text>
   <text x="64" y="250" font-size="40" font-weight="700" fill="#F5A623">{name}</text>
-  <text x="64" y="292" font-size="16" fill="#B9DDF0">for building an AI agent on a production ML pipeline, using prompts only:</text>
+  <text x="64" y="292" font-size="16" fill="#B9DDF0">for building an AI agent on payments data, using prompts only:</text>
   {rows}
 </svg>"""
 
@@ -309,7 +300,7 @@ def reveal(user: str) -> None:
     svg = certificate_svg(user)
     with st.container(border=True):
         st.subheader("You did it", icon=":material/military_tech:")
-        st.caption("Six objects, three Cortex services, one agent, zero lines of SQL typed by hand.")
+        st.caption("Seven objects, three Cortex services, one agent, zero lines of SQL typed by hand.")
         st.image(svg, width="stretch", alt=f"Agent builder certificate for {user}")
         st.download_button(
             "Download certificate",
@@ -341,7 +332,7 @@ def ai_prompts():
         with st.container(horizontal=True, vertical_alignment="center"):
             st.badge("8 · Claim your reward", icon=":material/lock:", color="yellow")
             st.badge("~1 min", icon=":material/timer:", color="gray")
-        st.caption("Something is waiting at the end. It only opens for people who built all six objects.")
+        st.caption("Something is waiting at the end. It only opens for people who built all seven objects.")
         st.code(CLAIM_PROMPT, language=None, wrap_lines=True)
 
         with st.form("unlock", border=False):
