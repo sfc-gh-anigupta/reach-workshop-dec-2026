@@ -1,5 +1,8 @@
 """Part 2: build Cortex Search, Cortex Analyst and a Cortex Agent on top of the pipeline, using prompts only."""
 
+import hashlib
+import html
+
 import streamlit as st
 
 # Banner. Click the moon: northern lights over the Rockies (pure CSS, no JavaScript).
@@ -141,6 +144,49 @@ Ask PAYMENTS_RISK_AGENT these questions one at a time and show each answer with 
 2. How many flagged payments were confirmed fraud versus false positives?
 3. A merchant shows a burst of declined payments from a new country. What does our playbook say to do?"""),
 ]
+BUILT_OBJECTS = [
+    "FLAGGED_PAYMENTS (view)",
+    "FRAUD_CASE_NOTES (table)",
+    "FRAUD_PLAYBOOK (table)",
+    "FRAUD_NOTES_SEARCH (Cortex Search)",
+    "PAYMENTS_RISK_SV (semantic view)",
+    "PAYMENTS_RISK_AGENT (Cortex Agent)",
+]
+
+# Prints a per-user code only when all six objects exist in the current schema.
+# unlock_code() below recomputes the same value to verify it.
+CLAIM_PROMPT = """\
+Make my workshop schema in REACH_AI my current schema, then run this exactly as written and show me the result:
+
+EXECUTE IMMEDIATE $$
+DECLARE
+  missing STRING DEFAULT '';
+  n INTEGER;
+BEGIN
+  SHOW VIEWS LIKE 'FLAGGED_PAYMENTS';
+  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+  IF (n = 0) THEN missing := missing || 'FLAGGED_PAYMENTS '; END IF;
+  SHOW TABLES LIKE 'FRAUD_CASE_NOTES';
+  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+  IF (n = 0) THEN missing := missing || 'FRAUD_CASE_NOTES '; END IF;
+  SHOW TABLES LIKE 'FRAUD_PLAYBOOK';
+  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+  IF (n = 0) THEN missing := missing || 'FRAUD_PLAYBOOK '; END IF;
+  SHOW CORTEX SEARCH SERVICES LIKE 'FRAUD_NOTES_SEARCH';
+  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+  IF (n = 0) THEN missing := missing || 'FRAUD_NOTES_SEARCH '; END IF;
+  SHOW SEMANTIC VIEWS LIKE 'PAYMENTS_RISK_SV';
+  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+  IF (n = 0) THEN missing := missing || 'PAYMENTS_RISK_SV '; END IF;
+  SHOW AGENTS LIKE 'PAYMENTS_RISK_AGENT';
+  SELECT COUNT(*) INTO :n FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()));
+  IF (n = 0) THEN missing := missing || 'PAYMENTS_RISK_AGENT '; END IF;
+  IF (missing = '') THEN
+    RETURN 'UNLOCK CODE: ' || UPPER(LEFT(SHA2('reach-aurora-' || CURRENT_USER()), 6)) || ' for ' || CURRENT_USER();
+  END IF;
+  RETURN 'Not yet. Missing: ' || missing;
+END;
+$$"""
 
 
 def ai_overview():
@@ -214,20 +260,72 @@ def ai_overview():
             st.link_button(label, url, icon=":material/menu_book:")
 
 
+def unlock_code(user: str) -> str:
+    """Same formula as the check in CLAIM_PROMPT: first 6 hex chars of SHA-256, upper case."""
+    return hashlib.sha256(f"reach-aurora-{user.strip().upper()}".encode()).hexdigest()[:6].upper()
+
+
+def certificate_svg(user: str) -> str:
+    rows = "".join(
+        f'<text x="84" y="{318 + i * 30}" font-size="18" fill="#E6F4FB">&#10003;  {html.escape(obj)}</text>'
+        for i, obj in enumerate(BUILT_OBJECTS)
+    )
+    name = html.escape(user.strip().upper())
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" font-family="Inter, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06121F"/><stop offset=".65" stop-color="#0B2540"/><stop offset="1" stop-color="#11567F"/></linearGradient>
+    <radialGradient id="g1" cx=".25" cy=".2" r=".45"><stop offset="0" stop-color="#39FFA0" stop-opacity=".55"/><stop offset="1" stop-color="#39FFA0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2" cx=".6" cy=".15" r=".45"><stop offset="0" stop-color="#29B5E8" stop-opacity=".5"/><stop offset="1" stop-color="#29B5E8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g3" cx=".85" cy=".25" r=".4"><stop offset="0" stop-color="#B266FF" stop-opacity=".45"/><stop offset="1" stop-color="#B266FF" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="900" height="560" rx="22" fill="url(#sky)"/>
+  <rect width="900" height="560" rx="22" fill="url(#g1)"/><rect width="900" height="560" rx="22" fill="url(#g2)"/><rect width="900" height="560" rx="22" fill="url(#g3)"/>
+  <path d="M0 560 L0 470 L110 410 L200 455 L320 380 L440 450 L560 400 L690 460 L810 395 L900 440 L900 560 Z" fill="#0E2E4A"/>
+  <path d="M0 560 L0 505 L150 470 L300 500 L420 465 L560 498 L700 462 L860 502 L900 490 L900 560 Z" fill="#07131F"/>
+  <circle cx="820" cy="78" r="22" fill="#F4F1DE"/><circle cx="829" cy="72" r="20" fill="#0A1E33"/>
+  <text x="64" y="86" font-size="16" letter-spacing="4" fill="#B9DDF0">REACH × SNOWFLAKE · DEC 1, 2026</text>
+  <text x="64" y="150" font-size="54" font-weight="700" fill="#FFFFFF">Agent builder</text>
+  <text x="64" y="200" font-size="22" fill="#B9DDF0">awarded to</text>
+  <text x="64" y="250" font-size="40" font-weight="700" fill="#F5A623">{name}</text>
+  <text x="64" y="292" font-size="16" fill="#B9DDF0">for building an AI agent on a production ML pipeline, using prompts only:</text>
+  {rows}
+</svg>"""
+
+
+def reveal(user: str) -> None:
+    st.html(
+        """<style>
+        @keyframes ai-full-sway { from { transform: translateX(-12%) skewX(-14deg); } to { transform: translateX(12%) skewX(14deg); } }
+        @keyframes ai-full-fade { 0% { opacity: 0; } 15% { opacity: .85; } 80% { opacity: .85; } 100% { opacity: 0; } }
+        .ai-sky { position: fixed; inset: 0; pointer-events: none; z-index: 999999; mix-blend-mode: screen;
+          filter: blur(40px); animation: ai-full-fade 9s ease-in-out forwards; }
+        .ai-sky span { position: absolute; top: -10%; height: 70%; width: 50%; border-radius: 50%;
+          animation: ai-full-sway 5s ease-in-out infinite alternate; }
+        .ai-sky span:nth-child(1) { left: -5%; background: radial-gradient(ellipse, rgba(57,255,160,.8), transparent 65%); }
+        .ai-sky span:nth-child(2) { left: 28%; background: radial-gradient(ellipse, rgba(41,181,232,.75), transparent 65%); animation-duration: 7s; }
+        .ai-sky span:nth-child(3) { left: 58%; background: radial-gradient(ellipse, rgba(178,102,255,.65), transparent 65%); animation-duration: 9s; }
+        </style><div class="ai-sky"><span></span><span></span><span></span></div>"""
+    )
+    svg = certificate_svg(user)
+    with st.container(border=True):
+        st.subheader("You did it", icon=":material/military_tech:")
+        st.caption("Six objects, three Cortex services, one agent, zero lines of SQL typed by hand.")
+        st.image(svg, width="stretch", alt=f"Agent builder certificate for {user}")
+        st.download_button(
+            "Download certificate",
+            svg,
+            file_name=f"agent-builder-{user.strip().lower()}.svg",
+            mime="image/svg+xml",
+            icon=":material/download:",
+        )
+
+
 def ai_prompts():
     st.title("Build with prompts", icon=":material/terminal:")
     st.caption("Open Cortex Code in Snowsight (bottom right). Paste each prompt in order, check the result, tick it off.")
 
     done = sum(st.session_state.get(f"done_{i}", False) for i in range(len(STEPS)))
     st.progress(done / len(STEPS), text=f"{done} of {len(STEPS)} done")
-
-    if done == len(STEPS):
-        if not st.session_state.get("celebrated"):
-            st.session_state.celebrated = True
-            st.balloons()
-        st.success("You built an AI agent on your own pipeline without writing a line of SQL.", title="Agent builder unlocked", icon=":material/military_tech:")
-    else:
-        st.session_state.celebrated = False
 
     for i, (title, icon, color, minutes, creates, prompt) in enumerate(STEPS):
         with st.container(border=True):
@@ -238,3 +336,26 @@ def ai_prompts():
                 st.checkbox("Done", key=f"done_{i}")
             st.caption(f"Creates **{creates}**")
             st.code(prompt, language=None, wrap_lines=True)
+
+    with st.container(border=True):
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.badge("8 · Claim your reward", icon=":material/lock:", color="yellow")
+            st.badge("~1 min", icon=":material/timer:", color="gray")
+        st.caption("Something is waiting at the end. It only opens for people who built all six objects.")
+        st.code(CLAIM_PROMPT, language=None, wrap_lines=True)
+
+        with st.form("unlock", border=False):
+            user_col, code_col, button_col = st.columns([2, 1, 1], vertical_alignment="bottom")
+            user = user_col.text_input("Your Snowflake user name", placeholder="e.g. JSMITH", key="unlock_user_input")
+            code = code_col.text_input("Unlock code", placeholder="6 characters", max_chars=6, key="unlock_code_input")
+            submitted = button_col.form_submit_button("Unlock", icon=":material/key:", width="stretch", key="unlock_submit")
+
+        if submitted:
+            if user.strip() and code.strip().upper() == unlock_code(user):
+                st.session_state.unlocked_user = user.strip().upper()
+            else:
+                st.session_state.pop("unlocked_user", None)
+                st.error("That code doesn't match this user name. Run prompt 8 again and copy the code exactly.", icon=":material/lock:")
+
+    if "unlocked_user" in st.session_state:
+        reveal(st.session_state.unlocked_user)
