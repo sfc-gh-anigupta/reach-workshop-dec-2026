@@ -1,103 +1,84 @@
 # Admin setup runbook
 
-Who does what, in order. Total admin time: about 30 minutes, most of it before attendees arrive.
+## Part 2 (hands-on): the only setup needed
 
-| Step | Who | When | Where | Time |
-|---|---|---|---|---|
-| 1. Create the workshop repo | GitHub org admin | Before the session | GitHub | 5 min |
-| 2. Account objects and roles | ACCOUNTADMIN | Before attendees arrive | Snowsight SQL file | 2 min |
-| 3. Synthetic data | SYSADMIN | Right after step 2 | Snowsight SQL file | a few minutes |
-| 4. CI/CD service users | ACCOUNTADMIN | After step 1 | Snowsight SQL file | 5 min |
-| 5. Git integration | ACCOUNTADMIN | After step 1 | Snowsight SQL file | 1 min |
-| 6. Grant attendees | ACCOUNTADMIN | Before attendees arrive | Snowsight SQL file | 2 min |
-| 7. Check | ACCOUNTADMIN | Last | Snowsight SQL file | 2 min |
+Part 2 is self-contained: attendees create their own synthetic data, search service, semantic view and agent with prompts. It needs nothing from Part 1.
 
-Run each script in Snowsight: **Projects » Workspaces » + » SQL file**, paste the script, then **Run all**. Every script is safe to run again.
+**Who:** an ACCOUNTADMIN in Reach's account. **When:** before 10:10. **Time:** about 3 minutes.
 
----
+### Prerequisites
 
-## Prerequisites (check before the session)
+- **Cortex Code** is available in Snowsight (bottom-right icon). [Docs](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-snowsight)
+- The Snowflake **user names** of everyone attending.
 
-- **Anaconda terms** accepted by an `ORGADMIN` (needed for `scikit-learn` in the Python procedure): **Admin » Billing & Terms » Anaconda**. [Docs](https://docs.snowflake.com/en/developer-guide/udf/python/udf-python-packages#getting-started)
-- **GitHub Actions allowed** in the GitHub org, including `snowflakedb/snowflake-actions`.
-- **Snowflake GitHub App** allowed in the GitHub org (an org owner may need to approve it the first time someone signs in).
-- Every attendee has a Snowflake user and a GitHub account with write access to the workshop repo.
+### Option A: one prompt in Cortex Code
 
-## 1. Create the workshop repo (GitHub org admin)
+Copy the admin prompt from the app (**Part 2 › Overview › Before you start**), replace `<USER_1>, <USER_2>, …` with your attendees' user names, and paste it into Cortex Code.
 
-1. Open https://github.com/sfc-gh-anigupta/reach-workshop-dec-2026 » **Use this template » Create a new repository** in Reach's org. Name it, for example, `reach-workshop`.
-2. In the new repo: **Settings » Environments** » create `dev` and `prod`.
-   Optional: add a required reviewer on `prod` (approval gate before PROD).
-3. **Settings » Secrets and variables » Actions » Variables** » add `SNOWFLAKE_ACCOUNT` = `<org>-<account>` (run `SELECT CURRENT_ORGANIZATION_NAME() || '-' || CURRENT_ACCOUNT_NAME();` to get it).
-4. Get the OIDC subject prefix for step 4:
-   - With the GitHub CLI: `gh api repos/<org>/<repo>/actions/oidc/customization/sub`
-   - It looks like `repo:<org>@<owner_id>/<repo>@<repo_id>`
+### Option B: the same thing in SQL
 
-## 2. Account objects and roles (ACCOUNTADMIN)
-
-Run `setup/00_account_setup.sql`. It creates:
-- warehouse `REACH_WORKSHOP_WH` (X-Small, suspends after 60 s)
-- databases `REACH_RAW`, `REACH_DS_DEV`, `REACH_DS_PROD` with managed-access schemas
-- roles `REACH_DS_DEVELOPER` (attendees) and `REACH_DS_DEPLOYER` (CI/CD only), and all grants
-
-The script switches roles itself (SYSADMIN, SECURITYADMIN, ACCOUNTADMIN), so start as ACCOUNTADMIN.
-
-## 3. Synthetic data (SYSADMIN)
-
-Run `setup/01_generate_data.sql`. It creates about 1M synthetic payments in `REACH_RAW.PAYMENTS` (2,000 merchants, 150k shoppers, 12 currencies, daily FX rates, ~0.9% planted anomalies). Dates are relative to today, so run it on the day or the day before.
-
-Everyone with `REACH_DS_DEVELOPER` can read this data. Nobody needs their own copy.
-
-## 4. CI/CD service users (ACCOUNTADMIN)
-
-Edit `setup/02_cicd_service_users.sql`:
-- Replace the two `SET gh_subject_…` values with the prefix from step 1.4, keeping `:environment:dev` and `:environment:prod` at the end.
-- If the account has **no** network policy, delete the `GH_ACTIONS_POLICY` block at the end. If it has one, keep it, so GitHub's runners can connect.
-
-Then run it. It creates `GH_REACH_WORKSHOP_DEV` and `GH_REACH_WORKSHOP_PROD`: service users with no password that only this repo's `dev` and `prod` environments can log in as.
-
-## 5. Git integration (ACCOUNTADMIN)
-
-Edit `setup/03_git_integration.sql`: replace `<org>/<repo>` with the repo from step 1. Run it.
-
-This lets attendees create a Git-synced workspace in Snowsight and push branches.
-
-## 6. Grant attendees (ACCOUNTADMIN)
+Run in a Snowsight SQL file (**Projects » Workspaces » + » SQL file**):
 
 ```sql
-GRANT ROLE REACH_DS_DEVELOPER TO USER <attendee_1>;
-GRANT ROLE REACH_DS_DEVELOPER TO USER <attendee_2>;
--- one line per attendee
+USE ROLE ACCOUNTADMIN;
+
+-- Role for attendees
+CREATE ROLE IF NOT EXISTS REACH_AI_BUILDER;
+GRANT ROLE REACH_AI_BUILDER TO ROLE SYSADMIN;
+
+-- Compute
+CREATE WAREHOUSE IF NOT EXISTS REACH_AI_WH
+  WAREHOUSE_SIZE = XSMALL AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+GRANT USAGE ON WAREHOUSE REACH_AI_WH TO ROLE REACH_AI_BUILDER;
+
+-- Space: each attendee creates their own schema here
+CREATE DATABASE IF NOT EXISTS REACH_AI;
+GRANT OWNERSHIP ON DATABASE REACH_AI TO ROLE SYSADMIN COPY CURRENT GRANTS;
+GRANT USAGE, CREATE SCHEMA ON DATABASE REACH_AI TO ROLE REACH_AI_BUILDER;
+
+-- Cortex AI functions (often already granted to PUBLIC)
+GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE REACH_AI_BUILDER;
+
+-- Attendees: one pair of lines each
+GRANT ROLE REACH_AI_BUILDER TO USER <USER_1>;
+ALTER USER <USER_1> SET DEFAULT_ROLE = REACH_AI_BUILDER;
+
+-- Only if this region does not host the Claude and Llama models:
+-- ALTER ACCOUNT SET CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION';
 ```
 
-## 7. Check (ACCOUNTADMIN)
+If the team already shares a role (for example `DATA_SCIENCE`), one line covers everyone instead of per-user grants:
+```sql
+GRANT ROLE REACH_AI_BUILDER TO ROLE DATA_SCIENCE;
+```
+
+### Check
 
 ```sql
-SELECT COUNT(*) AS payments FROM REACH_RAW.PAYMENTS.PAYMENTS;          -- ~1,004,500
-SHOW GRANTS OF ROLE REACH_DS_DEVELOPER;                                -- every attendee listed
-SHOW USERS LIKE 'GH_REACH_WORKSHOP%';                                  -- 2 service users
-SHOW API INTEGRATIONS LIKE 'REACH_GITHUB_INTEGRATION';                 -- 1 integration
+SHOW GRANTS OF ROLE REACH_AI_BUILDER;   -- every attendee (or the team role)
+SHOW GRANTS TO ROLE REACH_AI_BUILDER;   -- warehouse, database, Cortex
+```
+
+### What attendees do at 10:10
+
+1. Sign in to Snowsight. Check the role (bottom left » your name) shows `REACH_AI_BUILDER`; switch to it if not.
+2. Open **Cortex Code** and paste the prompts from **Part 2 › Build with prompts**, one at a time.
+
+### Cleanup
+
+```sql
+DROP DATABASE REACH_AI;
+DROP WAREHOUSE REACH_AI_WH;
+DROP ROLE REACH_AI_BUILDER;
 ```
 
 ---
 
-## What attendees do (once the admin is done)
+## Optional: Part 1 in Reach's account
 
-1. Switch role to `REACH_DS_DEVELOPER` (bottom left » your name » **Switch role**).
-2. **Projects » Workspaces » From Git repository**: paste the repo URL, pick `REACH_GITHUB_INTEGRATION`, **OAuth2 » Sign in** with GitHub, then **Create**.
-3. Open `notebooks/01_explore_and_experiment.ipynb` and follow along (Parts 1–2).
+Part 1 is a live demo in the presenter's account. To rebuild it in Reach's account later:
 
-For Parts 3–4 (deploy and CI/CD), one person drives on the projector: deploys to DEV, opens a pull request, and merges. Everyone else follows in their own workspace and reviews the pull request on GitHub. DEV is a single shared schema, so parallel deploys would overwrite each other.
-
-## Cleanup (after the workshop)
-
-```sql
-ALTER TASK REACH_DS_DEV.PAYMENTS_ANOMALY.T_BUILD_FEATURES SUSPEND;
-ALTER TASK REACH_DS_PROD.PAYMENTS_ANOMALY.T_BUILD_FEATURES SUSPEND;
--- To remove everything:
--- DROP DATABASE REACH_DS_DEV; DROP DATABASE REACH_DS_PROD; DROP DATABASE REACH_RAW;
--- DROP WAREHOUSE REACH_WORKSHOP_WH;
--- DROP USER GH_REACH_WORKSHOP_DEV; DROP USER GH_REACH_WORKSHOP_PROD;
--- DROP NETWORK POLICY GH_ACTIONS_POLICY; DROP INTEGRATION REACH_GITHUB_INTEGRATION;
--- DROP ROLE REACH_DS_DEVELOPER; DROP ROLE REACH_DS_DEPLOYER;
-```
+1. [`setup/00_account_setup.sql`](00_account_setup.sql): roles `REACH_DS_DEVELOPER` / `REACH_DS_DEPLOYER`, databases `REACH_RAW`, `REACH_DS_DEV`, `REACH_DS_PROD`, warehouse `REACH_WORKSHOP_WH`. Needs Anaconda terms accepted by an `ORGADMIN` (**Admin » Billing & Terms**).
+2. [`setup/01_generate_data.sql`](01_generate_data.sql): about 1M synthetic payments.
+3. [`pipeline/deploy.sql`](../pipeline/deploy.sql): in Snowsight, replace `<% db %>` with `REACH_DS_DEV` and `<% wh %>` with `REACH_WORKSHOP_WH`, add `USE ROLE REACH_DS_DEVELOPER;` at the top, run, then `EXECUTE TASK REACH_DS_DEV.PAYMENTS_ANOMALY.T_BUILD_FEATURES;`.
+4. For Git and CI/CD: [`setup/02_cicd_service_users.sql`](02_cicd_service_users.sql) and [`setup/03_git_integration.sql`](03_git_integration.sql); see the README, Part 0.
