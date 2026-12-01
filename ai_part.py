@@ -149,7 +149,7 @@ def ai_overview():
             ("Prompts", "7", ":material/terminal:"),
             ("Lines of SQL you write", "0", ":material/code_off:"),
             ("Cortex services", "3", ":material/hub:"),
-            ("Time", "~30 min", ":material/timer:"),
+            ("Hands-on", "50 min", ":material/timer:"),
         ]:
             st.metric(f"{icon} {label}", value, border=True)
 
