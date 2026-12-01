@@ -81,11 +81,13 @@ ADMIN_PROMPT = """\
 Using role ACCOUNTADMIN, set up the AI part of the Reach workshop:
 1. Create a database REACH_AI owned by SYSADMIN.
 2. Give role REACH_DS_DEVELOPER USAGE and CREATE SCHEMA on REACH_AI.
-3. Make sure REACH_DS_DEVELOPER can use Cortex AI functions: grant it the
+3. Grant role REACH_DS_DEVELOPER to these workshop users and make it their default role:
+   <USER_1>, <USER_2>, <USER_3>
+4. Make sure REACH_DS_DEVELOPER can use Cortex AI functions: grant it the
    database role SNOWFLAKE.CORTEX_USER if PUBLIC does not already have it.
-4. If this account's region does not host the Claude and Llama models,
+5. If this account's region does not host the Claude and Llama models,
    enable cross-region inference (CORTEX_ENABLED_CROSS_REGION = 'ANY_REGION').
-5. Show me the grants on REACH_DS_DEVELOPER at the end so I can check them."""
+6. Show me who holds REACH_DS_DEVELOPER and its grants at the end so I can check them."""
 
 # (title, icon, badge color, minutes, creates, prompt)
 STEPS = [
@@ -183,8 +185,22 @@ def ai_overview():
         st.caption("Illustrative answer. Yours will use your own data.")
 
     st.subheader("Before you start", icon=":material/admin_panel_settings:")
-    st.caption("An admin runs this once in Cortex Code. Everyone else starts at prompt 1.")
+    st.caption("Reach's admin does this in Reach's account. Attendees start at prompt 1.")
+    a, b, c = st.columns(3)
+    for col, n, title, what in [
+        (a, "1", "Build the data", "Run setup 00 and 01: roles, databases, ~1M synthetic payments."),
+        (b, "2", "Run the pipeline", "Deploy pipeline/deploy.sql to REACH_DS_PROD and run it once."),
+        (c, "3", "Add attendees", "Paste the prompt below into Cortex Code with your users' names."),
+    ]:
+        with col.container(border=True, height="stretch"):
+            st.badge(f"Step {n} · {title}", color="blue")
+            st.caption(what)
     st.code(ADMIN_PROMPT, language=None, wrap_lines=True)
+    st.link_button(
+        "Full admin runbook",
+        "https://github.com/sfc-gh-anigupta/reach-workshop-dec-2026/blob/main/setup/ADMIN_RUNBOOK.md",
+        icon=":material/checklist:",
+    )
 
     with st.container(horizontal=True):
         for label, url in [
