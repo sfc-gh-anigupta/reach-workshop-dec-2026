@@ -3,6 +3,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from ai_part import ai_overview, ai_prompts
+
 st.set_page_config(page_title="Reach × Snowflake workshop", page_icon=":material/ac_unit:", layout="wide")
 
 GUIDE = Path(__file__).parent / "guide.html"
@@ -53,7 +55,15 @@ def make_page(section_id: str, title: str, icon: str, first: bool) -> st.Page:
 
 
 nav = st.navigation(
-    [make_page(sid, title, icon, i == 0) for i, (sid, title, icon) in enumerate(SECTIONS)],
+    {
+        "Part 1 · Data to production": [
+            make_page(sid, title, icon, i == 0) for i, (sid, title, icon) in enumerate(SECTIONS)
+        ],
+        "Part 2 · AI on the pipeline": [
+            st.Page(ai_overview, title="Overview", icon=":material/auto_awesome:", url_path="ai"),
+            st.Page(ai_prompts, title="Build with prompts", icon=":material/terminal:", url_path="ai-prompts"),
+        ],
+    },
     position="sidebar",
 )
 nav.run()
