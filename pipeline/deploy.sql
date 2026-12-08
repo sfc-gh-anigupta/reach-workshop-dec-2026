@@ -93,7 +93,7 @@ CREATE OR REPLACE TASK T_BUILD_FEATURES
   WAREHOUSE = <% wh %>
   SCHEDULE = 'USING CRON 0 6 * * * America/Edmonton'
   SUSPEND_TASK_AFTER_NUM_FAILURES = 3
-  COMMENT = 'Root: rebuild payment features daily (06:00 MT) - workshop live change'
+  COMMENT = 'Root: rebuild payment features daily (06:00 MT) - workshop live change - Robyn'
 AS
   CALL BUILD_FEATURES(30);
 
